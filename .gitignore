@@ -1,0 +1,7 @@
+*
+!/.gitignore
+!/README.md
+!/SKILL.md
+!/workflow.py
+!/test_workflow.py
+!/readback.pas.in

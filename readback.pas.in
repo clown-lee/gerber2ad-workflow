@@ -1,0 +1,75 @@
+procedure CheckBoard;
+var D,B,C,P,F,IT,G,N,T,PC,A,X,Y;
+begin
+ F:=TStringList.Create;
+ F.Add('start'); F.SaveToFile('@BOARDLOG@');
+ D:=Client.OpenDocument('PCB','@PCB@');
+ Client.ShowDocument(D);
+ B:=PCBServer.GetCurrentPCBBoard;
+ F.Add(B.FileName); F.SaveToFile('@BOARDLOG@');
+ if UpperCase(B.FileName) <> UpperCase('@PCB@') then exit;
+ IT:=B.BoardIterator_Create;
+ IT.AddFilter_ObjectSet(MkSet(eComponentObject));
+ IT.AddFilter_LayerSet(AllLayers);
+ IT.AddFilter_Method(eProcessAll);
+ C:=IT.FirstPCBObject;
+ N:=0;T:=0;
+ while C<>nil do begin
+  N:=N+1; PC:=0; A:=0;
+  G:=C.GroupIterator_Create;
+  G.AddFilter_ObjectSet(MkSet(ePadObject,eTrackObject,eArcObject,eRegionObject));
+  P:=G.FirstPCBObject;
+  while P<>nil do begin
+   A:=A+1;
+   if P.ObjectId=ePadObject then begin
+    PC:=PC+1;
+    T:=T+1; if P.Net<>nil then F.Add('PAD|'+C.Name.Text+'|'+P.Name+'|'+P.Net.Name);
+   end;
+   P:=G.NextPCBObject;
+  end;
+  C.GroupIterator_Destroy(G);
+  F.Add(C.UniqueId+'|'+C.Name.Text+'|'+C.Pattern+'|'+IntToStr(PC)+'|'+IntToStr(A)+'|'+IntToStr(C.Name.XLocation)+'|'+IntToStr(C.Name.YLocation)+'|'+IntToStr(C.X)+'|'+IntToStr(C.Y));
+  C:=IT.NextPCBObject;
+ end;
+ B.BoardIterator_Destroy(IT);
+ F.Add('count='+IntToStr(N)+' pads='+IntToStr(T));
+ F.SaveToFile('@BOARDLOG@');
+ F.Free; end;
+procedure Main;
+var D,S,I,C,F,Path,LogName,WS,Prj,J,K,N,M,Pin;
+begin
+ Path:='@PROJECT@';
+ LogName:='@SCHLOG@';
+ F:=TStringList.Create; F.Add('start'); F.SaveToFile(LogName);
+ try
+  WS:=GetWorkspace;
+  for J:=0 to WS.DM_ProjectCount-1 do begin
+   Prj:=WS.DM_Projects(J);
+   if UpperCase(Prj.DM_ProjectFullPath)=UpperCase(Path) then begin
+    F.Add('found'); F.SaveToFile(LogName);
+    Prj.DM_Compile;
+    F.Add('compiled '+IntToStr(Prj.DM_PhysicalDocumentCount));F.SaveToFile(LogName);
+    for K:=0 to Prj.DM_PhysicalDocumentCount-1 do begin
+     D:=Prj.DM_PhysicalDocuments(K);
+     if D.DM_DocumentKind='SCH' then begin
+      F.Add('components '+IntToStr(D.DM_ComponentCount)); F.SaveToFile(LogName);
+      for M:=0 to D.DM_ComponentCount-1 do begin
+       C:=D.DM_Components(M);
+       for N:=0 to C.DM_PinCount-1 do begin
+        Pin:=C.DM_Pins(N);
+        F.Add(C.DM_LogicalDesignator+'|'+Pin.DM_PinNumber+'|'+Pin.DM_FlattenedNetName);
+       end;
+      end;
+     end;
+    end;
+    F.Add('done');break;
+   end;
+  end;
+ except
+  F.Add('error');
+ end;
+ F.SaveToFile(LogName);F.Free; CheckBoard;
+end;
+
+
+
